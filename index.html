@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小猪佩奇音频搜索</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .search-input {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .search-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        .result-card {
+            animation: slideUp 0.4s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(102, 126, 234, 0.1);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .peppa-pink {
+            color: #ff6b9d;
+        }
+        
+        .peppa-bg {
+            background: linear-gradient(135deg, #ff6b9d 0%, #ff8fab 100%);
+        }
+        
+        .music-item {
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+        
+        .music-item:hover {
+            border-left-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+        
+        .qq-music-btn {
+            background: linear-gradient(135deg, #31c27c 0%, #2aaf6f 100%);
+        }
+        
+        .qq-music-btn:hover {
+            background: linear-gradient(135deg, #2aaf6f 0%, #259a61 100%);
+        }
+        
+        /* 移动端优化 */
+        @media (max-width: 640px) {
+            .container-padding {
+                padding: 1rem;
+            }
+            
+            .title-text {
+                font-size: 1.5rem;
+            }
+            
+            .search-box {
+                flex-direction: column;
+            }
+            
+            .search-btn {
+                width: 100%;
+                margin-top: 0.75rem;
+            }
+        }
+        
+        /* PC端优化 */
+        @media (min-width: 641px) {
+            .container-padding {
+                padding: 2rem;
+            }
+            
+            .max-width-container {
+                max-width: 800px;
+                margin: 0 auto;
+            }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .suggestion-chip {
+            transition: all 0.2s ease;
+        }
+        
+        .suggestion-chip:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: scale(1.05);
+        }
+        
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .content-tag {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container-padding min-h-screen">
+        <div class="max-width-container">
+            <!-- 头部 -->
+            <header class="text-center mb-8 fade-in">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-full peppa-bg mb-4 shadow-lg">
+                    <svg class="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                </div>
+                <h1 class="title-text text-3xl md:text-4xl font-bold text-white mb-2">小猪佩奇音频搜索</h1>
+                <p class="text-white/80 text-sm md:text-base">输入描述，智能匹配剧集，一键唤起QQ音乐</p>
+            </header>
+
+            <!-- 搜索区域 -->
+            <div class="glass-card rounded-2xl p-6 mb-6 shadow-xl fade-in">
+                <div class="search-box flex flex-col sm:flex-row gap-3">
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        class="search-input flex-1 px-4 py-3 rounded-xl text-gray-700 outline-none text-base"
+                        placeholder="例如：小猪佩奇滑雪、佩奇去海边、乔治玩恐龙..."
+                    >
+                    <button 
+                        onclick="handleSearch()" 
+                        class="search-btn btn-primary px-8 py-3 rounded-xl text-white font-semibold flex items-center justify-center gap-2"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                        <span>搜索</span>
+                    </button>
+                </div>
+                
+                <!-- 快捷建议 -->
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <span class="text-gray-500 text-sm">热门搜索：</span>
+                    <button onclick="setSearch('佩奇滑雪')" class="suggestion-chip px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-600 cursor-pointer">佩奇滑雪</button>
+                    <button onclick="setSearch('乔治游泳')" class="suggestion-chip px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-600 cursor-pointer">乔治游泳</button>
+                    <button onclick="setSearch('猪爸爸做饭')" class="suggestion-chip px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-600 cursor-pointer">猪爸爸做饭</button>
+                    <button onclick="setSearch('佩奇跳泥坑')" class="suggestion-chip px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-600 cursor-pointer">佩奇跳泥坑</button>
+                    <button onclick="setSearch('猪爷爷露营')" class="suggestion-chip px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-600 cursor-pointer">猪爷爷露营</button>
+                    <button onclick="setSearch('乔治恐龙')" class="suggestion-chip px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-600 cursor-pointer">乔治恐龙</button>
+                </div>
+                
+                <!-- 搜索提示 -->
+                <div class="mt-3 p-3 bg-blue-50 rounded-lg">
+                    <p class="text-blue-700 text-xs mb-1">
+                        <span class="font-semibold">💡 智能搜索提示：</span>
+                    </p>
+                    <p class="text-blue-600 text-xs">
+                        • 人物+事件：<span class="bg-white px-1 rounded">佩奇游泳</span> <span class="bg-white px-1 rounded">乔治骑车</span> <span class="bg-white px-1 rounded">猪爸爸做饭</span><br>
+                        • 单独搜索：<span class="bg-white px-1 rounded">滑雪</span> <span class="bg-white px-1 rounded">露营</span> <span class="bg-white px-1 rounded">过生日</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 加载状态 -->
+            <div id="loadingArea" class="hidden flex-col items-center justify-center py-12">
+                <div class="loading-spinner mb-4"></div>
+                <p class="text-white/90 text-lg">正在分析搜索内容...</p>
+            </div>
+
+            <!-- 解析结果 -->
+            <div id="parseResult" class="hidden result-card glass-card rounded-2xl p-6 mb-6 shadow-xl">
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2">
+                            <h3 class="font-bold text-gray-800">智能解析结果</h3>
+                            <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">本地模式</span>
+                        </div>
+                        <div id="parseContent" class="text-gray-600 text-sm leading-relaxed"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 搜索结果 -->
+            <div id="searchResults" class="hidden result-card">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-white text-xl font-bold">搜索结果</h2>
+                    <span id="resultCount" class="text-white/70 text-sm"></span>
+                </div>
+                <div id="resultsList" class="space-y-3">
+                    <!-- 结果项将动态插入 -->
+                </div>
+            </div>
+
+            <!-- 空状态 -->
+            <div id="emptyState" class="hidden text-center py-12">
+                <div class="w-24 h-24 mx-auto mb-4 rounded-full bg-white/20 flex items-center justify-center">
+                    <svg class="w-12 h-12 text-white/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <p class="text-white/80">暂无搜索结果，换个关键词试试</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 小猪佩奇剧集数据库 - 包含详细剧情描述
+        const peppaEpisodes = [
+            { season: 1, episode: 1, title: "泥坑", keywords: ["泥坑", "跳泥坑", "muddy puddles"], content: "下雨后佩奇和乔治穿上雨靴去跳泥坑，猪爸爸也加入，全家人一起在泥坑里跳来跳去" },
+            { season: 1, episode: 2, title: "恐龙先生丢了", keywords: ["恐龙", "乔治", "丢失", "mr dinosaur"], content: "乔治的恐龙玩具不见了，全家人一起寻找，最后发现恐龙在树上" },
+            { season: 1, episode: 3, title: "最好的朋友", keywords: ["朋友", "小羊苏西", "best friend"], content: "小羊苏西来找佩奇玩，她们一起玩游戏，但发生了小争执，最后和好如初" },
+            { season: 1, episode: 4, title: "鹦鹉波利", keywords: ["鹦鹉", "波利", "polly parrot"], content: "猪奶奶家的鹦鹉波利会说话，佩奇教它说各种词语，波利学得很像" },
+            { season: 1, episode: 5, title: "捉迷藏", keywords: ["捉迷藏", "hide and seek"], content: "佩奇和乔治玩捉迷藏，乔治总是躲在同一个地方，佩奇很快就找到他" },
+            { season: 1, episode: 6, title: "去公园玩", keywords: ["公园", "playground"], content: "全家去公园玩，佩奇和乔治玩滑梯、秋千和旋转木马，玩得很开心" },
+            { season: 1, episode: 7, title: "乔治第一天上幼儿园", keywords: ["幼儿园", "上学", "playschool"], content: "乔治第一次去幼儿园，佩奇带他认识老师和小朋友，大家一起画画唱歌" },
+            { season: 1, episode: 8, title: "猪爸爸在工作", keywords: ["工作", "爸爸工作", "daddy's office"], content: "佩奇和乔治去参观猪爸爸的办公室，玩电话和画图纸，还帮助爸爸工作" },
+            { season: 1, episode: 9, title: "露营", keywords: ["露营", "野营", "camping"], content: "全家去露营，搭帐篷、生篝火，晚上听猫头鹰叫，在帐篷里睡觉" },
+            { season: 1, episode: 10, title: "花园干活", keywords: ["花园", "种花", "gardening"], content: "猪奶奶让佩奇和乔治帮忙整理花园，他们除草、浇水、种花籽" },
+            { season: 1, episode: 11, title: "打嗝", keywords: ["打嗝", "hiccups"], content: "乔治喝果汁太快开始打嗝，大家用各种方法帮他止嗝，最后吓了一下就好了" },
+            { season: 1, episode: 12, title: "骑车", keywords: ["骑车", "自行车", "bicycles"], content: "佩奇骑自行车，乔治骑三轮车，他们比赛谁骑得快，结果乔治赢了" },
+            { season: 1, episode: 13, title: "野餐", keywords: ["野餐", "picnic"], content: "全家去山上野餐，遇到鸭子来要食物，还有蜜蜂来抢草莓蛋糕" },
+            { season: 1, episode: 14, title: "滑雪", keywords: ["滑雪", "snow"], content: "下雪了，佩奇和乔治去滑雪，从山坡上滑下来，还堆了雪人" },
+            { season: 1, episode: 15, title: "幼儿园戏剧", keywords: ["戏剧", "表演", "playgroup play"], content: "幼儿园要表演小红帽的故事，佩奇演小红帽，大家排练后成功演出" },
+            { season: 1, episode: 16, title: "去海边", keywords: ["海边", "海滩", "海滩", "seaside"], content: "全家去海边度假，在沙滩上玩，游泳，还找到了一个漂流瓶" },
+            { season: 1, episode: 17, title: "猪妈妈工作", keywords: ["妈妈工作", "电脑", "mummy pig"], content: "猪妈妈在家用电脑工作，佩奇和乔治也想玩，结果把电脑弄坏了" },
+            { season: 1, episode: 18, title: "球坑", keywords: ["球坑", "球", "ball pool"], content: "佩奇和乔治去游乐场玩球坑，他们在彩色球里游泳玩耍" },
+            { season: 1, episode: 19, title: "新鞋子", keywords: ["鞋子", "新鞋", "new shoes"], content: "佩奇的红鞋子不见了，买了双新鞋子，后来旧鞋子在床底下找到了" },
+            { season: 1, episode: 20, title: "学校露营", keywords: ["学校露营", "school camp"], content: "幼儿园组织露营活动，小朋友们一起搭帐篷，晚上听羚羊夫人讲故事" },
+            { season: 1, episode: 21, title: "博物馆", keywords: ["博物馆", "museum"], content: "全班去博物馆参观，看到了恐龙骨架、宝石和皇冠，乔治很喜欢" },
+            { season: 1, episode: 22, title: " very hot day", keywords: ["热天", "炎热", "hot day"], content: "天气很热，佩奇和乔治玩水池，吃冰淇淋，还在泥坑里凉快" },
+            { season: 1, episode: 23, title: "佐伊斑马", keywords: ["斑马", "佐伊", "zoe zebra"], content: "佐伊斑马来佩奇家玩，她带来了邮递员爸爸送的信件" },
+            { season: 1, episode: 24, title: "堆肥", keywords: ["堆肥", "compost"], content: "猪爷爷教佩奇和乔治做堆肥，把果皮菜叶变成肥料给蔬菜施肥" },
+            { season: 1, episode: 25, title: "游泳池", keywords: ["游泳", "泳池", "swimming"], content: "全家去游泳池，乔治第一次学游泳，猪爸爸从跳板上跳下来" },
+            { season: 1, episode: 26, title: "睡觉时间", keywords: ["睡觉", " bedtime"], content: "到了睡觉时间，佩奇和乔治不想睡，猪爸爸给他们讲睡前故事" },
+            { season: 2, episode: 1, title: "泡泡", keywords: ["泡泡", "bubbles"], content: "佩奇和乔治吹泡泡，看谁吹得大，泡泡飘到空中很漂亮" },
+            { season: 2, episode: 2, title: "大象艾米丽", keywords: ["大象", "艾米丽", "emily elephant"], content: "大象艾米丽是新同学，她能用鼻子发出喇叭声，大家都很惊讶" },
+            { season: 2, episode: 3, title: "波利的假期", keywords: ["鹦鹉假期", "polly's holiday"], content: "猪奶奶去度假，把鹦鹉波利交给佩奇家照顾，波利学了很多新词" },
+            { season: 2, episode: 4, title: "泰迪日", keywords: ["泰迪", "teddy's day out"], content: "幼儿园举办泰迪熊野餐日，每个小朋友都带了自己最喜欢的玩具" },
+            { season: 2, episode: 5, title: "神秘事件", keywords: ["神秘", "mystery"], content: "猪爸爸的蛋糕不见了，佩奇当侦探调查，发现是被鸭子吃了" },
+            { season: 2, episode: 6, title: "乔治的朋友", keywords: ["乔治朋友", "george's friend"], content: "乔治和小兔子理查德一起玩，但他们因为玩具吵架，最后学会了分享" },
+            { season: 2, episode: 7, title: "猪宝宝亚历山大", keywords: ["猪宝宝", "alexander"], content: "堂姐克洛伊带着小宝宝亚历山大来访，佩奇学习怎么照顾婴儿" },
+            { season: 2, episode: 8, title: "克洛伊的大朋友", keywords: ["克洛伊", "chloe's puppet show"], content: "克洛伊和朋友们来做木偶戏，佩奇和乔治也参与表演" },
+            { season: 2, episode: 9, title: "爸爸的相机", keywords: ["相机", "camera"], content: "猪爸爸买了新相机，给全家人拍照，还拍了有趣的自拍" },
+            { season: 2, episode: 10, title: "跳绳", keywords: ["跳绳", "skipping"], content: "佩奇学跳绳，一开始跳不好，经过练习后能跳很多下了" },
+            { season: 2, episode: 11, title: "去图书馆", keywords: ["图书馆", "library"], content: "佩奇和乔治去图书馆借书，要安静不吵闹，借了很多有趣的书" },
+            { season: 2, episode: 12, title: "猪爸爸的阁楼", keywords: ["阁楼", "loft"], content: "猪爸爸整理阁楼，发现了旧玩具和照片，大家一起回忆往事" },
+            { season: 2, episode: 13, title: "游乐场", keywords: ["游乐场", "funfair"], content: "游乐场来了，佩奇和乔治玩旋转木马、碰碰车和摩天轮" },
+            { season: 2, episode: 14, title: "数字", keywords: ["数字", "numbers"], content: "佩奇和朋友们学习数字，数玩具、数水果，发现数字很有趣" },
+            { season: 2, episode: 15, title: "青蛙小虫和蝴蝶", keywords: ["青蛙", "蝴蝶", "frogs"], content: "佩奇和乔治在花园里观察小动物，看到了青蛙、毛毛虫和蝴蝶" },
+            { season: 2, episode: 16, title: "戴眼镜", keywords: ["眼镜", "eyesight"], content: "猪爸爸的眼镜找不到了，佩奇帮他找，发现眼镜在猪爸爸头上" },
+            { season: 2, episode: 17, title: "猪爸爸的生日", keywords: ["爸爸生日", "birthday"], content: "猪爸爸过生日，佩奇和乔治准备惊喜派对，还做了生日蛋糕" },
+            { season: 2, episode: 18, title: "去海边", keywords: ["海边", "beach"], content: "全家又去海边，这次去岩石池探险，看到了螃蟹和海星" },
+            { season: 2, episode: 19, title: "狗爷爷的修车厂", keywords: ["修车", "garage"], content: "猪爸爸的车坏了，去狗爷爷的修车厂修理，乔治很喜欢工具" },
+            { season: 2, episode: 20, title: "狗爷爷的船", keywords: ["船", "boat"], content: "狗爷爷带佩奇和乔治坐船出海，他们看到了海豚和灯塔" },
+            { season: 2, episode: 21, title: "去爬山", keywords: ["爬山", "climbing"], content: "全家去爬山，虽然很累，但到达山顶后看到了美丽的风景" },
+            { season: 2, episode: 22, title: "去度假", keywords: ["度假", "holiday"], content: "全家去意大利度假，吃披萨、看火山，体验异国风情" },
+            { season: 2, episode: 23, title: "宝藏", keywords: ["宝藏", "treasure"], content: "猪爷爷给佩奇和乔治一张藏宝图，他们按图索骥找到了宝藏" },
+            { season: 2, episode: 24, title: "感冒", keywords: ["感冒", "not very well"], content: "佩奇感冒了，要在家休息，朋友们来看望她，带来了康复卡片" },
+            { season: 2, episode: 25, title: "露营", keywords: ["露营", "camping holiday"], content: "全家去湖边露营，钓鱼、划船，晚上围着篝火唱歌" },
+            { season: 2, episode: 26, title: "睡觉时间", keywords: ["睡觉", "sleepy princess"], content: "佩奇不想睡觉，猪爸爸讲睡美人的故事，佩奇想象自己是睡公主" },
+            { season: 3, episode: 1, title: "做煎饼", keywords: ["煎饼", "pancakes"], content: "猪妈妈教佩奇和乔治做煎饼，煎饼飞到天花板上，大家很开心" },
+            { season: 3, episode: 2, title: "露营", keywords: ["露营", "camping"], content: "全家去森林里露营，晚上听到奇怪的声音，原来是猫头鹰" },
+            { season: 3, episode: 3, title: "做冰沙", keywords: ["冰沙", "smoothie"], content: "猪妈妈用水果和蔬菜做健康冰沙，佩奇和乔治帮忙搅拌" },
+            { season: 3, episode: 4, title: "运动会", keywords: ["运动会", "sports day"], content: "幼儿园开运动会，有跑步、跳远、接力赛，大家公平竞争" },
+            { season: 3, episode: 5, title: "去游泳", keywords: ["游泳", "swimming"], content: "全家去游泳池，乔治学会了不用游泳圈游泳，猪爸爸跳水" },
+            { season: 3, episode: 6, title: "风息堡", keywords: ["城堡", "windy castle"], content: "全家去参观风息堡，在城堡里探险，从塔顶看风景" },
+            { season: 3, episode: 7, title: "我的堂姐克洛伊", keywords: ["堂姐", "cousin chloe"], content: "堂姐克洛伊来访，她比佩奇大，玩一些佩奇不会的游戏" },
+            { season: 3, episode: 8, title: "猪爸爸的办公室", keywords: ["办公室", "office"], content: "幼儿园放假，佩奇和乔治去爸爸办公室，画了很多画" },
+            { season: 3, episode: 9, title: "海盗岛", keywords: ["海盗", "pirate island"], content: "狗爷爷带佩奇和乔治去海盗岛，他们假装当海盗找宝藏" },
+            { season: 3, episode: 10, title: "乔治的新恐龙", keywords: ["新恐龙", "new dinosaur"], content: "乔治得到了一个新的恐龙玩具，比原来的大，他很喜欢" },
+            { season: 3, episode: 11, title: "树屋", keywords: ["树屋", "tree house"], content: "猪爷爷建了一个树屋，佩奇和乔治爬上去玩，有秘密密码" },
+            { season: 3, episode: 12, title: "博物馆", keywords: ["博物馆", "museum"], content: "全班又去博物馆，这次看了古罗马展，还穿了罗马服装" },
+            { season: 3, episode: 13, title: "去奶奶家", keywords: ["奶奶家", "grandparents"], content: "去猪爷爷奶奶家吃午饭，奶奶做了巧克力蛋糕，爷爷种菜" },
+            { season: 3, episode: 14, title: "吃烧烤", keywords: ["烧烤", "barbecue"], content: "猪爸爸做烧烤，烤玉米和番茄，但是烤炉冒烟了" },
+            { season: 3, episode: 15, title: "蜘蛛网", keywords: ["蜘蛛", "spider web"], content: "佩奇发现房间里有蜘蛛，猪爸爸说蜘蛛是有益的，不能伤害" },
+            { season: 3, episode: 16, title: "去滑冰", keywords: ["滑冰", "ice skating"], content: "佩奇第一次去滑冰，摔了几次后学会了，还玩了冰球" },
+            { season: 3, episode: 17, title: "告别派对", keywords: ["派对", "farewell"], content: "羚羊夫人要离开幼儿园，大家举办告别派对，送她礼物" },
+            { season: 3, episode: 18, title: "去爬山", keywords: ["爬山", "mountain climbing"], content: "全家去爬山，猪爸爸爬累了，小朋友们爬到山顶" },
+            { season: 3, episode: 19, title: "幼儿园的小鱼", keywords: ["小鱼", "goldie the fish"], content: "幼儿园养了一条金鱼叫小金，佩奇负责照顾它，喂食换水" },
+            { season: 3, episode: 20, title: "去动物园", keywords: ["动物园", "zoo"], content: "全班去动物园，看到了企鹅、狮子、长颈鹿和大象" },
+            { season: 3, episode: 21, title: "护士", keywords: ["护士", "nurse"], content: "猪妈妈当护士志愿者，佩奇和乔治玩医生和病人的游戏" },
+            { season: 3, episode: 22, title: "春天", keywords: ["春天", "spring"], content: "春天来了，花园里花开，小鸟筑巢，佩奇和乔治在花园里玩" },
+            { season: 3, episode: 23, title: "土豆先生", keywords: ["土豆", "mr potato"], content: "土豆先生来幼儿园，他是电视明星，教大家认识蔬菜" },
+            { season: 3, episode: 24, title: "坐火车", keywords: ["火车", "train ride"], content: "猪爷爷带佩奇和乔治坐蒸汽火车，学习了火车的工作原理" },
+            { season: 3, episode: 25, title: "做披萨", keywords: ["披萨", "pizza"], content: "全家一起做披萨，每个人加自己喜欢的配料，烤出来很美味" },
+            { season: 3, episode: 26, title: "幼儿园露营", keywords: ["幼儿园露营", "school camp"], content: "幼儿园组织露营，小朋友们一起搭帐篷，晚上看星星" },
+            { season: 4, episode: 1, title: "土豆城市", keywords: ["土豆城市", "potato city"], content: "全家去土豆城市主题公园，玩各种游乐设施，见到土豆先生" },
+            { season: 4, episode: 2, title: "新房子", keywords: ["新房子", "new house"], content: "狼先生建新房子，佩奇和乔治去看，房子是用稻草、木头和砖头建的" },
+            { season: 4, episode: 3, title: "篮球", keywords: ["篮球", "basketball"], content: "猪爸爸教佩奇和乔治打篮球，他们练习投篮和传球" },
+            { season: 4, episode: 4, title: "猪爷爷的电脑", keywords: ["电脑", "computer"], content: "猪爷爷买了新电脑，佩奇教他使用，爷爷学会了玩游戏" },
+            { season: 4, episode: 5, title: "去野餐", keywords: ["野餐", "picnic"], content: "全家去山上野餐，遇到了鸭子一家，分享了食物" },
+            { season: 4, episode: 6, title: "做木偶", keywords: ["木偶", "puppets"], content: "佩奇和乔治用袜子做木偶，表演木偶戏给爸爸妈妈看" },
+            { season: 4, episode: 7, title: "医生", keywords: ["医生", "doctor"], content: "棕熊医生来幼儿园讲解健康知识，教大家洗手和刷牙" },
+            { season: 4, episode: 8, title: "超级土豆", keywords: ["超级土豆", "super potato"], content: "看超级土豆电视节目，土豆先生扮演超级英雄救人" },
+            { season: 4, episode: 9, title: "游乐场", keywords: ["游乐场", "playground"], content: "幼儿园去游乐场玩，有滑梯、秋千和沙坑，大家玩得很开心" },
+            { season: 4, episode: 10, title: "去钓鱼", keywords: ["钓鱼", "fishing"], content: "猪爷爷带佩奇和乔治去钓鱼，耐心等待后钓到了大鱼" },
+            { season: 4, episode: 11, title: "去爬山", keywords: ["爬山", "climbing"], content: "全家去爬山，猪爸爸走不动了，小朋友们鼓励他" },
+            { season: 4, episode: 12, title: "猪爷爷的温室", keywords: ["温室", "greenhouse"], content: "猪爷爷带佩奇和乔治参观温室，里面种了很多热带植物" },
+            { season: 4, episode: 13, title: "乔治的赛车", keywords: ["赛车", "racing car"], content: "乔治得到了遥控赛车，和朋友们比赛，学会了分享玩具" },
+            { season: 4, episode: 14, title: "去海边", keywords: ["海边", "beach"], content: "全家去海边，在沙滩上堆沙堡，游泳，吃冰淇淋" },
+            { season: 4, episode: 15, title: "玩具柜", keywords: ["玩具", "toy cupboard"], content: "整理玩具柜，发现了很多旧玩具，佩奇和乔治重新玩起来" },
+            { season: 4, episode: 16, title: "校车旅行", keywords: ["校车", "school bus trip"], content: "坐校车去郊游，在路上唱歌玩游戏，到了农场看动物" },
+            { season: 4, episode: 17, title: "稻草人", keywords: ["稻草人", "scarecrow"], content: "猪爷爷的菜园被鸟吃了，大家一起做稻草人驱赶鸟类" },
+            { season: 4, episode: 18, title: "风息堡", keywords: ["风息堡", "windy castle"], content: "全家去风息堡玩，风很大，差点把猪爸爸吹走" },
+            { season: 4, episode: 19, title: "猪爷爷的船", keywords: ["船", "boat"], content: "猪爷爷修好了旧船，带佩奇和乔治在湖上划船" },
+            { season: 4, episode: 20, title: "去游泳", keywords: ["游泳", "swimming"], content: "全家去游泳馆，乔治学会了跳水，猪爸爸展示了蝶泳" },
+            { season: 4, episode: 21, title: "去爬山", keywords: ["爬山", "mountain climbing"], content: "和朋友们一起去爬山，比赛谁爬得快，一起看风景" },
+            { season: 4, episode: 22, title: "去度假", keywords: ["度假", "holiday"], content: "全家去山上度假，住小木屋，徒步探险，看野生动物" },
+            { season: 4, episode: 23, title: "去露营", keywords: ["露营", "camping"], content: "和朋友们一起露营，晚上围着篝火讲故事，看星星" },
+            { season: 4, episode: 24, title: "去钓鱼", keywords: ["钓鱼", "fishing"], content: "猪爸爸带佩奇和乔治去河边钓鱼，学会了耐心等待" },
+            { season: 4, episode: 25, title: "去爬山", keywords: ["爬山", "climbing"], content: "全家去爬山，带了午餐在山顶吃，风景很美" },
+            { season: 4, episode: 26, title: "睡觉时间", keywords: ["睡觉", "bedtime"], content: "佩奇不想睡觉，想再玩一会儿，最后听着故事睡着了" }
+        ];
+
+        // 设置搜索词
+        function setSearch(keyword) {
+            document.getElementById('searchInput').value = keyword;
+            handleSearch();
+        }
+
+        // 本地智能关键词匹配 - 支持人物+事件联合匹配
+        async function parseWithLLM(query) {
+            // 模拟处理延迟（更流畅的体验）
+            await new Promise(resolve => setTimeout(resolve, 600));
+            
+            const lowerQuery = query.toLowerCase().trim();
+            const results = [];
+            
+            // 提取搜索词中的关键信息
+            const extractedInfo = extractSearchInfo(lowerQuery);
+            
+            // 解析人物和事件
+            const parsedEntities = extractEntities(lowerQuery);
+            
+            for (const episode of peppaEpisodes) {
+                let score = 0;
+                const matchReasons = [];
+                const episodeText = [
+                    ...episode.keywords, 
+                    episode.title, 
+                    episode.content || ''
+                ].join(' ').toLowerCase();
+                
+                // ===== 1. 人物+事件联合匹配（最高优先级）=====
+                let jointMatchFailed = false;
+                if (parsedEntities.hasCharacter && parsedEntities.hasEvent) {
+                    const characterMatched = parsedEntities.characters.some(char => {
+                        const aliases = getCharacterAliases(char);
+                        return aliases.some(alias => episodeText.includes(alias.toLowerCase()));
+                    });
+                    
+                    const eventMatched = parsedEntities.events.some(event => {
+                        const eventKeywords = getEventKeywords(event);
+                        return eventKeywords.some(kw => episodeText.includes(kw.toLowerCase()));
+                    });
+                    
+                    if (characterMatched && eventMatched) {
+                        score += 80; // 人物+事件同时匹配，最高优先级
+                        matchReasons.push(`✓ "${parsedEntities.characterName}+${parsedEntities.eventName}"联合匹配`);
+                    } else if (characterMatched && !eventMatched) {
+                        // 只匹配到角色，没有匹配到事件 - 跳过此结果
+                        jointMatchFailed = true;
+                    } else if (!characterMatched && eventMatched) {
+                        // 只匹配到事件，没有匹配到角色 - 给较低分数
+                        score += 15;
+                        matchReasons.push(`事件"${parsedEntities.eventName}"匹配`);
+                    }
+                }
+                
+                // 如果联合匹配失败（只找到角色没找到事件），跳过此剧集
+                if (jointMatchFailed) {
+                    continue;
+                }
+                
+                // 2. 精确关键词匹配
+                for (const keyword of episode.keywords) {
+                    const keywordLower = keyword.toLowerCase();
+                    if (lowerQuery === keywordLower) {
+                        score += 50;
+                        matchReasons.push(`精确匹配"${keyword}"`);
+                    } else if (lowerQuery.includes(keywordLower)) {
+                        score += 20;
+                        matchReasons.push(`包含"${keyword}"`);
+                    } else if (keywordLower.includes(lowerQuery) && lowerQuery.length >= 2) {
+                        score += 10;
+                        matchReasons.push(`相关"${keyword}"`);
+                    }
+                }
+                
+                // 3. 标题匹配
+                const titleLower = episode.title.toLowerCase();
+                if (lowerQuery === titleLower) {
+                    score += 45;
+                    matchReasons.push('精确标题匹配');
+                } else if (titleLower.includes(lowerQuery)) {
+                    score += 18;
+                    matchReasons.push(`标题包含"${episode.title}"`);
+                }
+                
+                // 4. 分词模糊匹配
+                const queryWords = lowerQuery.split(/\s+/);
+                for (const word of queryWords) {
+                    if (word.length >= 2) {
+                        for (const keyword of episode.keywords) {
+                            if (keyword.toLowerCase().includes(word)) {
+                                score += 8;
+                                matchReasons.push(`分词"${word}"匹配`);
+                                break;
+                            }
+                        }
+                    }
+                }
+                
+                // 4. 季数匹配
+                if (extractedInfo.season && extractedInfo.season === episode.season) {
+                    score += 15;
+                    matchReasons.push(`第${episode.season}季`);
+                }
+                
+                // 5. 集数匹配
+                if (extractedInfo.episode && extractedInfo.episode === episode.episode) {
+                    score += 20;
+                    matchReasons.push(`第${episode.episode}集`);
+                }
+                
+                // 6. 剧情内容理解匹配（核心功能）
+                if (episode.content) {
+                    const contentLower = episode.content.toLowerCase();
+                    
+                    // 完整剧情匹配
+                    if (contentLower.includes(lowerQuery)) {
+                        score += 25;
+                        matchReasons.push('剧情内容匹配');
+                    }
+                    
+                    // 分词匹配剧情
+                    for (const word of queryWords) {
+                        if (word.length >= 2 && contentLower.includes(word)) {
+                            score += 12;
+                            matchReasons.push(`剧情包含"${word}"`);
+                        }
+                    }
+                    
+                    // 语义理解：同义词和场景匹配
+                    const sceneKeywords = {
+                        '玩水': ['游泳', '泳池', '海边', '水池', '泥坑'],
+                        '吃东西': ['吃', '做饭', '烧烤', '披萨', '煎饼', '蛋糕', '野餐'],
+                        '户外': ['露营', '爬山', '公园', '海边', '游泳', '滑雪'],
+                        '学习': ['幼儿园', '上学', '学习', '数字', '图书馆'],
+                        '玩具': ['恐龙', '泰迪', '玩具', '球', '车'],
+                        '动物': ['恐龙', '鹦鹉', '鸭子', '青蛙', '蝴蝶', '蜘蛛', '鱼'],
+                        '交通工具': ['车', '船', '火车', '飞机', '校车'],
+                        '家人': ['爸爸', '妈妈', '爷爷', '奶奶', '堂姐', '宝宝'],
+                        '游戏': ['捉迷藏', '跳绳', '打球', '玩', '比赛'],
+                        '天气': ['下雨', '下雪', '热', '冷', '太阳', '风']
+                    };
+                    
+                    for (const [scene, words] of Object.entries(sceneKeywords)) {
+                        if (lowerQuery.includes(scene) || words.some(w => lowerQuery.includes(w))) {
+                            const matchedWords = words.filter(w => contentLower.includes(w));
+                            if (matchedWords.length > 0) {
+                                score += 8 * matchedWords.length;
+                                matchReasons.push(`场景"${scene}"相关`);
+                            }
+                        }
+                    }
+                }
+                
+                // 7. 角色匹配加分
+                const characters = {
+                    '佩奇': ['peppa', '佩奇'],
+                    '乔治': ['george', '乔治'],
+                    '猪爸爸': ['daddy pig', '猪爸爸', '爸爸'],
+                    '猪妈妈': ['mummy pig', '猪妈妈', '妈妈'],
+                    '猪爷爷': ['grandpa pig', '猪爷爷', '爷爷'],
+                    '猪奶奶': ['granny pig', '猪奶奶', '奶奶'],
+                    '苏西': ['suzy', '苏西', '小羊'],
+                    '羚羊夫人': ['madame gazelle', '羚羊', '老师'],
+                    '狗爷爷': ['granddad dog', '狗爷爷'],
+                    '恐龙': ['dinosaur', '恐龙'],
+                    '鹦鹉': ['polly', '鹦鹉', '波利']
+                };
+                
+                for (const [char, aliases] of Object.entries(characters)) {
+                    if (lowerQuery.includes(char.toLowerCase()) || 
+                        aliases.some(a => lowerQuery.includes(a.toLowerCase()))) {
+                        // 检查剧集所有文本是否包含该角色
+                        const episodeText = [
+                            ...episode.keywords, 
+                            episode.title, 
+                            episode.content || ''
+                        ].join(' ').toLowerCase();
+                        if (aliases.some(a => episodeText.includes(a.toLowerCase()))) {
+                            score += 6;
+                            matchReasons.push(`角色"${char}"`);
+                        }
+                    }
+                }
+                
+                if (score > 0) {
+                    results.push({ 
+                        ...episode, 
+                        score, 
+                        matchReason: matchReasons.slice(0, 3).join('、') 
+                    });
+                }
+            }
+            
+            // 按分数排序，分数相同按季数、集数排序
+            results.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                if (a.season !== b.season) return a.season - b.season;
+                return a.episode - b.episode;
+            });
+            
+            // 去重（同一剧集只保留一次）
+            const uniqueResults = [];
+            const seen = new Set();
+            for (const r of results) {
+                const key = `${r.season}-${r.episode}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    uniqueResults.push(r);
+                }
+            }
+            
+            return uniqueResults.slice(0, 5);
+        }
+        
+        // 提取人物和事件实体
+        function extractEntities(query) {
+            const result = {
+                hasCharacter: false,
+                hasEvent: false,
+                characters: [],
+                events: [],
+                characterName: '',
+                eventName: ''
+            };
+            
+            // 人物词典
+            const characterDict = {
+                '佩奇': ['佩奇', 'peppa', '小猪佩奇'],
+                '乔治': ['乔治', 'george'],
+                '猪爸爸': ['猪爸爸', '爸爸', 'daddy pig', '猪爹'],
+                '猪妈妈': ['猪妈妈', '妈妈', 'mummy pig', '猪妈'],
+                '猪爷爷': ['猪爷爷', '爷爷', 'grandpa pig'],
+                '猪奶奶': ['猪奶奶', '奶奶', 'granny pig'],
+                '羚羊夫人': ['羚羊夫人', '羚羊', '老师', 'madame gazelle'],
+                '苏西': ['苏西', '小羊苏西', 'suzy'],
+                '丹尼': ['丹尼', '小狗丹尼', 'danny'],
+                '佩德罗': ['佩德罗', '小马佩德罗', 'pedro'],
+                '艾米丽': ['艾米丽', '大象艾米丽', 'emily'],
+                '坎迪': ['坎迪', '小猫坎迪', 'candy'],
+                '佐伊': ['佐伊', '斑马佐伊', 'zoe'],
+                '狗爷爷': ['狗爷爷', 'granddad dog'],
+                '兔小姐': ['兔小姐', 'miss rabbit'],
+                '土豆先生': ['土豆先生', 'mr potato']
+            };
+            
+            // 事件词典
+            const eventDict = {
+                '游泳': ['游泳', '泳池', '海边', '跳水', '蝶泳'],
+                '滑雪': ['滑雪', '雪', '雪山', '滑冰'],
+                '骑车': ['骑车', '自行车', '三轮车', '骑车'],
+                '做饭': ['做饭', '煎饼', '披萨', '烧烤', '做饭', '烹饪', '厨房'],
+                '露营': ['露营', '野营', '帐篷', '篝火'],
+                '爬山': ['爬山', '登山', '山顶', '山峰'],
+                '钓鱼': ['钓鱼', '垂钓', '鱼竿'],
+                '跳舞': ['跳舞', '芭蕾', '舞蹈', '唱歌'],
+                '上学': ['上学', '幼儿园', '学校', '学习'],
+                '看病': ['看病', '医生', '医院', '护士', '感冒'],
+                '过生日': ['生日', '过生日', '派对', '蛋糕'],
+                '去海边': ['海边', '海滩', '沙滩', '大海'],
+                '玩玩具': ['玩具', '恐龙', '泰迪', '娃娃', '车'],
+                '画画': ['画画', '绘画', '颜色', '画笔'],
+                '种花': ['种花', '花园', '植物', '种菜'],
+                '拍照': ['拍照', '相机', '照片', '摄影'],
+                '坐火车': ['火车', '坐火车', '铁路', '车站'],
+                '坐船': ['船', '坐船', '航海', '划船'],
+                '野餐': ['野餐', ' picnic', '户外用餐'],
+                '逛超市': ['超市', '购物', '买东西'],
+                '看医生': ['医生', '看病', '医院', '检查'],
+                '学数字': ['数字', '数数', '数学', '计算'],
+                '学颜色': ['颜色', '色彩', '彩色'],
+                '搭积木': ['积木', '搭建', '乐高'],
+                '放风筝': ['风筝', '放风筝'],
+                '吹泡泡': ['泡泡', '吹泡泡', '肥皂泡'],
+                '跳泥坑': ['泥坑', '跳泥坑', '泥水'],
+                '捉迷藏': ['捉迷藏', '躲猫猫', 'hide and seek'],
+                '跳绳': ['跳绳', '绳子'],
+                '打球': ['打球', '篮球', '足球', '球'],
+                '滑冰': ['滑冰', '溜冰', '冰场'],
+                '游泳': ['游泳', '泳池', '游泳'],
+                '度假': ['度假', '假期', '旅游', '旅行'],
+                '住酒店': ['酒店', '宾馆', '旅馆'],
+                '坐飞机': ['飞机', '坐飞机', '机场'],
+                '去动物园': ['动物园', '动物', '野生动物'],
+                '去博物馆': ['博物馆', '展览', '文物'],
+                '去图书馆': ['图书馆', '借书', '看书'],
+                '去公园': ['公园', '游乐场', 'playground'],
+                '去爬山': ['爬山', '登山', '徒步']
+            };
+            
+            // 识别人物
+            for (const [charName, aliases] of Object.entries(characterDict)) {
+                if (aliases.some(alias => query.includes(alias.toLowerCase()))) {
+                    result.hasCharacter = true;
+                    result.characters.push(charName);
+                    result.characterName = charName;
+                    break;
+                }
+            }
+            
+            // 识别事件
+            for (const [eventName, aliases] of Object.entries(eventDict)) {
+                if (aliases.some(alias => query.includes(alias.toLowerCase()))) {
+                    result.hasEvent = true;
+                    result.events.push(eventName);
+                    result.eventName = eventName;
+                    break;
+                }
+            }
+            
+            return result;
+        }
+        
+        // 获取人物别名
+        function getCharacterAliases(character) {
+            const aliases = {
+                '佩奇': ['佩奇', 'peppa', '小猪佩奇'],
+                '乔治': ['乔治', 'george'],
+                '猪爸爸': ['猪爸爸', '爸爸', 'daddy pig'],
+                '猪妈妈': ['猪妈妈', '妈妈', 'mummy pig'],
+                '猪爷爷': ['猪爷爷', '爷爷', 'grandpa pig'],
+                '猪奶奶': ['猪奶奶', '奶奶', 'granny pig'],
+                '羚羊夫人': ['羚羊夫人', '羚羊', '老师', 'madame gazelle'],
+                '苏西': ['苏西', '小羊苏西', 'suzy'],
+                '丹尼': ['丹尼', '小狗丹尼', 'danny'],
+                '佩德罗': ['佩德罗', '小马佩德罗', 'pedro'],
+                '艾米丽': ['艾米丽', '大象艾米丽', 'emily'],
+                '坎迪': ['坎迪', '小猫坎迪', 'candy'],
+                '佐伊': ['佐伊', '斑马佐伊', 'zoe'],
+                '狗爷爷': ['狗爷爷', 'granddad dog'],
+                '兔小姐': ['兔小姐', 'miss rabbit'],
+                '土豆先生': ['土豆先生', 'mr potato']
+            };
+            return aliases[character] || [character];
+        }
+        
+        // 获取事件关键词
+        function getEventKeywords(event) {
+            const keywords = {
+                '游泳': ['游泳', '泳池', '海边', '跳水', '蝶泳'],
+                '滑雪': ['滑雪', '雪', '雪山', '滑冰'],
+                '骑车': ['骑车', '自行车', '三轮车'],
+                '做饭': ['做饭', '煎饼', '披萨', '烧烤', '烹饪'],
+                '露营': ['露营', '野营', '帐篷', '篝火'],
+                '爬山': ['爬山', '登山', '山顶'],
+                '钓鱼': ['钓鱼', '垂钓', '鱼竿'],
+                '跳舞': ['跳舞', '芭蕾', '舞蹈'],
+                '上学': ['上学', '幼儿园', '学校'],
+                '看病': ['看病', '医生', '医院', '护士'],
+                '过生日': ['生日', '派对', '蛋糕'],
+                '去海边': ['海边', '海滩', '沙滩'],
+                '玩玩具': ['玩具', '恐龙', '泰迪'],
+                '画画': ['画画', '绘画', '画笔'],
+                '种花': ['种花', '花园', '植物'],
+                '拍照': ['拍照', '相机', '照片'],
+                '坐火车': ['火车', '铁路', '车站'],
+                '坐船': ['船', '航海', '划船'],
+                '野餐': ['野餐', 'picnic'],
+                '逛超市': ['超市', '购物'],
+                '看医生': ['医生', '看病', '医院'],
+                '学数字': ['数字', '数数', '数学'],
+                '学颜色': ['颜色', '色彩'],
+                '搭积木': ['积木', '搭建'],
+                '放风筝': ['风筝'],
+                '吹泡泡': ['泡泡'],
+                '跳泥坑': ['泥坑'],
+                '捉迷藏': ['捉迷藏', '躲猫猫'],
+                '跳绳': ['跳绳'],
+                '打球': ['打球', '篮球', '足球'],
+                '滑冰': ['滑冰', '溜冰'],
+                '度假': ['度假', '假期', '旅游'],
+                '住酒店': ['酒店', '宾馆'],
+                '坐飞机': ['飞机', '机场'],
+                '去动物园': ['动物园', '动物'],
+                '去博物馆': ['博物馆'],
+                '去图书馆': ['图书馆', '借书'],
+                '去公园': ['公园', '游乐场'],
+                '去爬山': ['爬山', '登山']
+            };
+            return keywords[event] || [event];
+        }
+        
+        // 提取搜索信息（季数、集数等）
+        function extractSearchInfo(query) {
+            const info = { season: null, episode: null };
+            
+            // 匹配季数：第1季、第一季、S1、Season 1等
+            const seasonPatterns = [
+                /第?([一二三四1234])[季季]/i,
+                /[Ss]([1234])/,
+                /[Ss]eason\s*([1234])/i
+            ];
+            
+            for (const pattern of seasonPatterns) {
+                const match = query.match(pattern);
+                if (match) {
+                    const seasonMap = {'一': 1, '二': 2, '三': 3, '四': 4};
+                    info.season = seasonMap[match[1]] || parseInt(match[1]);
+                    break;
+                }
+            }
+            
+            // 匹配集数：第5集、第5话、E5、Episode 5等
+            const episodePatterns = [
+                /第?([0-9]+)[集话]/,
+                /[Ee]([0-9]+)/,
+                /[Ee]pisode\s*([0-9]+)/i
+            ];
+            
+            for (const pattern of episodePatterns) {
+                const match = query.match(pattern);
+                if (match) {
+                    info.episode = parseInt(match[1]);
+                    break;
+                }
+            }
+            
+            return info;
+        }
+
+        // 处理搜索
+        async function handleSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) {
+                alert('请输入搜索内容');
+                return;
+            }
+
+            // 显示加载状态
+            document.getElementById('loadingArea').classList.remove('hidden');
+            document.getElementById('loadingArea').classList.add('flex');
+            document.getElementById('parseResult').classList.add('hidden');
+            document.getElementById('searchResults').classList.add('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+
+            try {
+                // LLM解析
+                const parsedResults = await parseWithLLM(query);
+                
+                // 隐藏加载
+                document.getElementById('loadingArea').classList.add('hidden');
+                document.getElementById('loadingArea').classList.remove('flex');
+                
+                if (parsedResults.length === 0) {
+                    document.getElementById('emptyState').classList.remove('hidden');
+                    return;
+                }
+
+                // 显示解析结果
+                showParseResult(query, parsedResults[0]);
+                
+                // 显示搜索结果
+                showSearchResults(parsedResults);
+                
+            } catch (error) {
+                console.error('搜索出错:', error);
+                document.getElementById('loadingArea').classList.add('hidden');
+                alert('搜索出错，请稍后重试');
+            }
+        }
+
+        // 显示解析结果
+        function showParseResult(query, bestMatch) {
+            const parseContent = document.getElementById('parseContent');
+            const matchReason = bestMatch.matchReason ? `
+                <p class="text-green-600 mt-2 text-xs">
+                    <span class="font-semibold">匹配依据：</span>${bestMatch.matchReason}
+                </p>
+            ` : '';
+            
+            const contentPreview = bestMatch.content ? `
+                <div class="mt-3 p-3 bg-gray-50 rounded-lg">
+                    <p class="text-gray-500 text-xs mb-1">剧情简介</p>
+                    <p class="text-gray-700 text-sm">${bestMatch.content}</p>
+                </div>
+            ` : '';
+            
+            parseContent.innerHTML = `
+                <p class="mb-2"><span class="font-semibold">搜索词：</span>"${query}"</p>
+                <p class="mb-2"><span class="font-semibold">识别内容：</span>小猪佩奇第${bestMatch.season}季第${bestMatch.episode}集</p>
+                <p class="text-blue-600 font-semibold">《${bestMatch.title}》</p>
+                ${matchReason}
+                ${contentPreview}
+            `;
+            document.getElementById('parseResult').classList.remove('hidden');
+        }
+
+        // 显示搜索结果
+        function showSearchResults(results) {
+            const resultsList = document.getElementById('resultsList');
+            const resultCount = document.getElementById('resultCount');
+            
+            resultCount.textContent = `共 ${results.length} 个结果`;
+            resultsList.innerHTML = '';
+            
+            results.forEach((result, index) => {
+                const item = document.createElement('div');
+                item.className = 'music-item glass-card rounded-xl p-4 cursor-pointer';
+                
+                // 剧情内容预览（最多显示50字）
+                const contentPreview = result.content ? `
+                    <p class="text-gray-500 text-xs mt-2 line-clamp-2">${result.content.substring(0, 60)}${result.content.length > 60 ? '...' : ''}</p>
+                ` : '';
+                
+                // 匹配原因标签
+                const matchTag = result.matchReason ? `
+                    <span class="inline-block px-2 py-0.5 bg-blue-50 text-blue-600 text-xs rounded mt-1">${result.matchReason.split('、')[0]}</span>
+                ` : '';
+                
+                item.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        <div class="w-16 h-16 rounded-lg peppa-bg flex items-center justify-center flex-shrink-0">
+                            <span class="text-white font-bold text-lg">${result.season}-${result.episode}</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-800 truncate">小猪佩奇 - ${result.title}</h3>
+                            <p class="text-gray-500 text-sm">第${result.season}季 第${result.episode}集</p>
+                            ${matchTag}
+                            ${contentPreview}
+                        </div>
+                        <button onclick="openQQMusic('${result.title}', ${result.season}, ${result.episode})" 
+                                class="qq-music-btn px-4 py-2 rounded-lg text-white text-sm font-semibold flex items-center gap-2 flex-shrink-0 mt-1">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
+                            </svg>
+                            <span class="hidden sm:inline">QQ音乐</span>
+                        </button>
+                    </div>
+                `;
+                resultsList.appendChild(item);
+            });
+            
+            document.getElementById('searchResults').classList.remove('hidden');
+        }
+
+        // 打开QQ音乐
+        function openQQMusic(title, season, episode) {
+            const searchQuery = encodeURIComponent(`小猪佩奇 ${title} 第${season}季`);
+            
+            // 尝试唤起QQ音乐APP
+            const qqMusicScheme = `qqmusic://search?keyword=${searchQuery}`;
+            const qqMusicUniversal = `https://y.qq.com/n/ryqq/search?w=${searchQuery}`;
+            
+            // 检测是否为移动设备
+            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+            
+            if (isMobile) {
+                // 尝试打开APP
+                window.location.href = qqMusicScheme;
+                
+                // 如果APP未安装，3秒后跳转到网页版
+                setTimeout(() => {
+                    window.location.href = qqMusicUniversal;
+                }, 3000);
+            } else {
+                // PC端直接打开网页版
+                window.open(qqMusicUniversal, '_blank');
+            }
+        }
+
+        // 监听回车键
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                handleSearch();
+            }
+        });
+    </script>
+</body>
+</html>
